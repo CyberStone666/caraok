@@ -42,6 +42,27 @@ def _altare_subprocess_env(settings):
 
 DownloadManager._subprocess_env = staticmethod(_altare_subprocess_env)
 
+
+@staticmethod
+def _altare_build_command(settings, job, cookies_path):
+    command = [
+        "yt-dlp",
+        "--no-remote-components",
+        "--js-runtimes", "deno",
+        "--cookies", str(cookies_path),
+        "--cache-dir", str(settings.ytdl_cache),
+        "--no-playlist",
+        "-f", "bestaudio[ext=m4a]",
+        "-o", str(settings.media_dir / f"{job.file_stem}.%(ext)s"),
+    ]
+    if settings.ytdl_pot_url:
+        command += ["--extractor-args", f"youtubepot-bgutilhttp:base_url={settings.ytdl_pot_url}"]
+    command.append(job.youtube_url)
+    return command
+
+
+DownloadManager._build_command = _altare_build_command
+
 FRONTEND_DIST = Path(os.getenv("FRONTEND_DIST", str(REPO_ROOT / "frontend" / "dist"))).resolve()
 INDEX_FILE = FRONTEND_DIST / "index.html"
 
