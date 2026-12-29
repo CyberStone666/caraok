@@ -46,6 +46,7 @@ def _start_warp_proxy() -> None:
         if not USQUE_CFG.is_file():
             result = subprocess.run(
                 [str(USQUE_BIN), "-c", str(USQUE_CFG), "register"],
+                input=b"y\n",
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
                 timeout=60,
