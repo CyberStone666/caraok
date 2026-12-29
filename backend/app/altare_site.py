@@ -10,7 +10,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BIN_DIR = REPO_ROOT / "bin"
-VENV_BIN = Path(sys.executable).resolve().parent
+VENV_BIN = Path(sys.executable).parent
 COOKIES_FILE = REPO_ROOT / ".yt-cookies.txt"
 USQUE_BIN = BIN_DIR / "usque"
 USQUE_CFG = REPO_ROOT / ".usque-config.json"
@@ -53,7 +53,7 @@ def _start_warp_proxy() -> None:
             log.write(result.stdout or b"")
             log.flush()
             if result.returncode != 0 or not USQUE_CFG.is_file():
-                print("ALTARE_WARP register failed", result.returncode, flush=True)
+                print("ALTARE_WARP register failed", result.returncode, (result.stdout or b"").decode("utf-8", "replace")[-800:], flush=True)
                 return
         subprocess.Popen(
             [str(USQUE_BIN), "-c", str(USQUE_CFG), "socks", "-b", "127.0.0.1", "-p", str(USQUE_PORT)],
