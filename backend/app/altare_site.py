@@ -10,11 +10,26 @@ BIN_DIR = REPO_ROOT / "bin"
 VENV_BIN = Path(sys.executable).resolve().parent
 COOKIES_FILE = REPO_ROOT / ".yt-cookies.txt"
 
-for directory in (REPO_ROOT / "data", REPO_ROOT / "media", REPO_ROOT / ".ytdl-cache"):
+for directory in (REPO_ROOT / "data", REPO_ROOT / "media", REPO_ROOT / ".ytdl-cache", BIN_DIR):
     directory.mkdir(parents=True, exist_ok=True)
 
-if BIN_DIR.is_dir():
-    os.environ["PATH"] = f"{BIN_DIR}:{os.environ.get('PATH', '/usr/local/bin:/usr/bin:/bin')}"
+FFMPEG_SHIM = BIN_DIR / "ffmpeg"
+FFMPEG_SHIM.write_text(
+    "#!/usr/bin/env bash\n"
+    "set -e\n"
+    "in=\"\"\n"
+    "out=\"\"\n"
+    "args=(\"$@\")\n"
+    "for ((i=0; i<${#args[@]}; i++)); do\n"
+    "  if [ \"${args[$i]}\" = \"-i\" ]; then in=\"${args[$((i+1))]}\"; fi\n"
+    "done\n"
+    "out=\"${args[${#args[@]}-1]}\"\n"
+    "cp -f \"$in\" \"$out\"\n",
+    encoding="utf-8",
+)
+FFMPEG_SHIM.chmod(0o755)
+os.environ["PATH"] = f"{BIN_DIR}:{VENV_BIN}:{os.environ.get('PATH', '/usr/local/bin:/usr/bin:/bin')}"
+print("ALTARE_DIAG", sys.executable, str(VENV_BIN), sorted(p.name for p in BIN_DIR.iterdir()), flush=True)
 
 cookies_text = os.getenv("YTDLP_COOKIES_TEXT", "")
 if not cookies_text and os.getenv("YTDLP_COOKIES_B64"):
@@ -48,7 +63,7 @@ DownloadManager._subprocess_env = staticmethod(_altare_subprocess_env)
 @staticmethod
 def _altare_build_command(settings, job, cookies_path):
     command = [
-        "yt-dlp",
+        sys.executable, "-m", "yt_dlp",
         "--no-remote-components",
         "--js-runtimes", "deno",
         "--cookies", str(cookies_path),
