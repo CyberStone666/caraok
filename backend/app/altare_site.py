@@ -2,13 +2,20 @@ from __future__ import annotations
 
 import base64
 import os
+import socket
+import subprocess
 import sys
+import time
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BIN_DIR = REPO_ROOT / "bin"
 VENV_BIN = Path(sys.executable).resolve().parent
 COOKIES_FILE = REPO_ROOT / ".yt-cookies.txt"
+USQUE_BIN = BIN_DIR / "usque"
+USQUE_CFG = REPO_ROOT / ".usque-config.json"
+USQUE_LOG = REPO_ROOT / ".usque.log"
+USQUE_PORT = 40001
 
 for directory in (REPO_ROOT / "data", REPO_ROOT / "media", REPO_ROOT / ".ytdl-cache", BIN_DIR):
     directory.mkdir(parents=True, exist_ok=True)
@@ -29,6 +36,44 @@ FFMPEG_SHIM.write_text(
 )
 FFMPEG_SHIM.chmod(0o755)
 os.environ["PATH"] = f"{BIN_DIR}:{VENV_BIN}:{os.environ.get('PATH', '/usr/local/bin:/usr/bin:/bin')}"
+
+
+def _start_warp_proxy() -> None:
+    if not USQUE_BIN.is_file() or os.getenv("YTDLP_PROXY"):
+        return
+    log = open(USQUE_LOG, "ab")
+    try:
+        if not USQUE_CFG.is_file():
+            result = subprocess.run(
+                [str(USQUE_BIN), "-c", str(USQUE_CFG), "register"],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                timeout=60,
+            )
+            log.write(result.stdout or b"")
+            log.flush()
+            if result.returncode != 0 or not USQUE_CFG.is_file():
+                print("ALTARE_WARP register failed", result.returncode, flush=True)
+                return
+        subprocess.Popen(
+            [str(USQUE_BIN), "-c", str(USQUE_CFG), "socks", "-b", "127.0.0.1", "-p", str(USQUE_PORT)],
+            stdout=log,
+            stderr=log,
+            start_new_session=True,
+        )
+        for _ in range(40):
+            try:
+                with socket.create_connection(("127.0.0.1", USQUE_PORT), timeout=0.5):
+                    break
+            except OSError:
+                time.sleep(0.25)
+        os.environ.setdefault("YTDLP_PROXY", f"socks5h://127.0.0.1:{USQUE_PORT}")
+        print("ALTARE_WARP started", flush=True)
+    except Exception as exc:  # noqa: BLE001
+        print("ALTARE_WARP error", repr(exc), flush=True)
+
+
+_start_warp_proxy()
 print("ALTARE_DIAG", sys.executable, str(VENV_BIN), sorted(p.name for p in BIN_DIR.iterdir()), flush=True)
 
 cookies_text = os.getenv("YTDLP_COOKIES_TEXT", "")
