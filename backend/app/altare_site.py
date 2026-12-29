@@ -53,6 +53,7 @@ def _start_warp_proxy() -> None:
             )
             log.write(result.stdout or b"")
             log.flush()
+            ok = False
             if result.returncode != 0 or not USQUE_CFG.is_file():
                 print("ALTARE_WARP register failed", result.returncode, (result.stdout or b"").decode("utf-8", "replace")[-800:], flush=True)
                 return
@@ -62,14 +63,19 @@ def _start_warp_proxy() -> None:
             stderr=log,
             start_new_session=True,
         )
+        ok = False
         for _ in range(40):
             try:
                 with socket.create_connection(("127.0.0.1", USQUE_PORT), timeout=0.5):
+                    ok = True
                     break
             except OSError:
                 time.sleep(0.25)
-        os.environ.setdefault("YTDLP_PROXY", f"socks5h://127.0.0.1:{USQUE_PORT}")
-        print("ALTARE_WARP started", flush=True)
+        if ok:
+            os.environ.setdefault("YTDLP_PROXY", f"socks5h://127.0.0.1:{USQUE_PORT}")
+            print("ALTARE_WARP started", flush=True)
+        else:
+            print("ALTARE_WARP port not ready", flush=True)
     except Exception as exc:  # noqa: BLE001
         print("ALTARE_WARP error", repr(exc), flush=True)
 
@@ -118,6 +124,9 @@ def _altare_build_command(settings, job, cookies_path):
         "-f", "bestaudio[ext=m4a]",
         "-o", str(settings.media_dir / f"{job.file_stem}.%(ext)s"),
     ]
+    yt_client = os.getenv("YTDLP_YT_CLIENT", "").strip()
+    if yt_client:
+        command += ["--extractor-args", f"youtube:player_client={yt_client}"]
     if settings.ytdl_pot_url:
         command += ["--extractor-args", f"youtubepot-bgutilhttp:base_url={settings.ytdl_pot_url}"]
     command.append(job.youtube_url)
