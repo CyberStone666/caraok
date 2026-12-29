@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import base64
 import os
+import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BIN_DIR = REPO_ROOT / "bin"
+VENV_BIN = Path(sys.executable).resolve().parent
 COOKIES_FILE = REPO_ROOT / ".yt-cookies.txt"
 
 for directory in (REPO_ROOT / "data", REPO_ROOT / "media", REPO_ROOT / ".ytdl-cache"):
@@ -36,7 +38,7 @@ _orig_subprocess_env = DownloadManager._subprocess_env
 
 def _altare_subprocess_env(settings):
     env = _orig_subprocess_env(settings)
-    env["PATH"] = f"{BIN_DIR}:{env['PATH']}"
+    env["PATH"] = f"{BIN_DIR}:{VENV_BIN}:{env['PATH']}"
     return env
 
 
